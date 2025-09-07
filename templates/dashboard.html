@@ -1,0 +1,393 @@
+dashboard.html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BTC / Gold / Silver — Live Signals</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { margin:0; background:#0b1220; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color:#e5e7eb; }
+    .page { max-width:1300px; margin:28px auto; padding:0 18px; }
+    h1 { font-size:28px; margin:0 0 6px; font-weight:700; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:6px; }
+    .regime { color:#94a3b8; font-size:13px; margin:0 0 8px; }
+    .grid3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:18px; }
+    .card { background:#0f172a; border-radius:14px; padding:16px; }
+    .muted { color:#94a3b8; }
+    .signal-side { font-size:36px; font-weight:800; letter-spacing:1px; margin:8px 0; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .kv { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+    .kv .label { color:#94a3b8; }
+    .pill { display:inline-block; padding:6px 10px; border-radius:999px; font-size:12px; background:#1f2937; }
+    .pill.buy { background:#064e3b; } .pill.hold { background:#1f2937; } .pill.sell { background:#581c1c; }
+    .guard { display:flex; gap:8px; align-items:center; margin-top:6px; }
+    .guard-badge { font-size:12px; padding:4px 8px; border-radius:999px; background:#1f2937; }
+    .chart { height:280px; margin-top:10px; }
+    .tf { font-size:12px; color:#94a3b8; border:1px solid #1f2937; border-radius:999px; padding:2px 8px; }
+    .actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .btn { padding:6px 10px; border-radius:10px; background:#1f2937; color:#e5e7eb; border:1px solid #334155; cursor:pointer; font-size:12px; }
+    .btn:hover { filter:brightness(1.1); }
+    .btn.outline { background:transparent; }
+    .planner { margin: 0 0 18px; background:#0f172a; border-radius:14px; padding:16px; }
+    .form { display:grid; grid-template-columns: repeat(6, 1fr); gap:10px; }
+    .form .col-6 { grid-column: span 6; }
+    .label { font-size:12px; color:#94a3b8; display:block; margin-bottom:4px; }
+    input, select { width:100%; padding:8px 10px; background:#0b1220; color:#e5e7eb; border:1px solid #334155; border-radius:10px; }
+    .result { margin-top:10px; background:#0b1220; border:1px dashed #334155; border-radius:12px; padding:10px; font-size:14px; }
+    .good { color:#86efac; } .warn { color:#fbbf24; } .bad { color:#fca5a5; }
+    .alert-btn { padding:8px 12px; border-radius:999px; background:#1f2937; border:1px solid #334155; cursor:pointer; font-size:12px; }
+    .alert-on { background:#064e3b; }
+    @media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr; } .form { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <h1>BTC / Gold / Silver — Live Signals</h1>
+      <button id="alert-toggle" class="alert-btn" onclick="toggleAlerts()">Enable Alerts 🔔</button>
+    </div>
+    <div id="regime" class="regime">Regime: —</div>
+
+    <!-- Goal Planner -->
+    <div class="planner">
+      <div class="kv" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="font-weight:700;">Goal Planner (beta)</div>
+        <small class="muted">Pick units, stop & target from your risk/profit goal. Long-only.</small>
+      </div>
+      <div class="form">
+        <div>
+          <label class="label">Asset</label>
+          <select id="pl-asset">
+            <option>BTCUSD</option>
+            <option>XAUUSD</option>
+            <option>XAGUSD</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Account balance ($)</label>
+          <input id="pl-bal" type="number" step="1" value="1000">
+        </div>
+        <div>
+          <label class="label">Risk % per trade</label>
+          <input id="pl-riskpct" type="number" step="0.1" value="1.0">
+        </div>
+        <div>
+          <label class="label">Profit goal ($, optional)</label>
+          <input id="pl-goalusd" type="number" step="1" placeholder="e.g. 25">
+        </div>
+        <div>
+          <label class="label">Target move % (optional)</label>
+          <input id="pl-tppct" type="number" step="0.1" placeholder="e.g. 0.8">
+        </div>
+        <div>
+          <label class="label">Leverage cap (x, optional)</label>
+          <input id="pl-lev" type="number" step="0.1" placeholder="e.g. 5">
+        </div>
+        <div class="col-6">
+          <button class="btn" onclick="plan()">Calculate</button>
+        </div>
+      </div>
+      <div id="pl-out" class="result muted">Fill the fields and click Calculate.</div>
+    </div>
+
+    <div class="grid3">
+      <!-- BTC -->
+      <div class="card">
+        <div class="row" style="align-items:baseline;">
+          <div>
+            <div class="muted" style="font-weight:700;letter-spacing:.1em;">BTC / USD</div>
+            <div id="btc-side" class="signal-side">—</div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <span class="tf">signal tf: 1m</span>
+            <span id="btc-advice" class="pill hold">WAIT</span>
+          </div>
+        </div>
+        <div class="kv"><span class="label">confidence</span><span id="btc-conf">—</span></div>
+        <div class="kv"><span class="label">price</span><span id="btc-price">—</span></div>
+        <small class="muted" id="btc-upd">—</small><br/>
+        <small class="muted" id="btc-last">—</small>
+
+        <div class="guard" style="margin-top:6px;">
+          <span class="guard-badge" id="btc-guard">Guard: —</span>
+          <small class="muted" id="btc-guard-detail"></small>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">Scalp</span>
+          <span id="btc-scalp-adv">—</span>
+        </div>
+        <small class="muted" id="btc-scalp-reason">—</small>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">ORB</span><span id="btc-orb">H — / L —</span>
+          <span class="label">VWAP</span><span id="btc-vwap">—</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">projection</span>
+          <span id="btc-proj-up">up to —</span>
+          <span class="label">/</span>
+          <span id="btc-proj-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">5m</span>
+          <span id="btc-exp5-up">up to —</span>
+          <span class="label">/</span>
+          <span id="btc-exp5-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">15m</span>
+          <span id="btc-exp15-up">up to —</span>
+          <span class="label">/</span>
+          <span id="btc-exp15-dn">down to —</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">position</span><span id="btc-pos">FLAT</span>
+          <span class="label">entry</span><span id="btc-entry">—</span>
+          <span class="label">stop</span><span id="btc-stop">—</span>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="manualOpen('BTCUSD')">I bought</button>
+          <button class="btn outline" onclick="manualFlat('BTCUSD')">I exited</button>
+        </div>
+
+        <div class="chart" id="btc-chart"></div>
+      </div>
+
+      <!-- XAU -->
+      <div class="card">
+        <div class="row" style="align-items:baseline;">
+          <div>
+            <div class="muted" style="font-weight:700;letter-spacing:.1em;">GOLD / USD</div>
+            <div id="xau-side" class="signal-side">—</div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <span class="tf">signal tf: 5m</span>
+            <span id="xau-advice" class="pill hold">WAIT</span>
+          </div>
+        </div>
+        <div class="kv"><span class="label">confidence</span><span id="xau-conf">—</span></div>
+        <div class="kv"><span class="label">price</span><span id="xau-price">—</span></div>
+        <small class="muted" id="xau-upd">—</small><br/>
+        <small class="muted" id="xau-last">—</small>
+
+        <div class="guard" style="margin-top:6px;">
+          <span class="guard-badge" id="xau-guard">Guard: —</span>
+          <small class="muted" id="xau-guard-detail"></small>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">Scalp</span>
+          <span id="xau-scalp-adv">—</span>
+        </div>
+        <small class="muted" id="xau-scalp-reason">—</small>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">ORB</span><span id="xau-orb">H — / L —</span>
+          <span class="label">VWAP</span><span id="xau-vwap">—</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">projection</span>
+          <span id="xau-proj-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xau-proj-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">5m</span>
+          <span id="xau-exp5-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xau-exp5-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">15m</span>
+          <span id="xau-exp15-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xau-exp15-dn">down to —</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">position</span><span id="xau-pos">FLAT</span>
+          <span class="label">entry</span><span id="xau-entry">—</span>
+          <span class="label">stop</span><span id="xau-stop">—</span>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="manualOpen('XAUUSD')">I bought</button>
+          <button class="btn outline" onclick="manualFlat('XAUUSD')">I exited</button>
+        </div>
+
+        <div class="chart" id="xau-chart"></div>
+      </div>
+
+      <!-- XAG -->
+      <div class="card">
+        <div class="row" style="align-items:baseline;">
+          <div>
+            <div class="muted" style="font-weight:700;letter-spacing:.1em;">SILVER / USD</div>
+            <div id="xag-side" class="signal-side">—</div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <span class="tf">signal tf: 5m</span>
+            <span id="xag-advice" class="pill hold">WAIT</span>
+          </div>
+        </div>
+        <div class="kv"><span class="label">confidence</span><span id="xag-conf">—</span></div>
+        <div class="kv"><span class="label">price</span><span id="xag-price">—</span></div>
+        <small class="muted" id="xag-upd">—</small><br/>
+        <small class="muted" id="xag-last">—</small>
+
+        <div class="guard" style="margin-top:6px;">
+          <span class="guard-badge" id="xag-guard">Guard: —</span>
+          <small class="muted" id="xag-guard-detail"></small>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">Scalp</span>
+          <span id="xag-scalp-adv">—</span>
+        </div>
+        <small class="muted" id="xag-scalp-reason">—</small>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">ORB</span><span id="xag-orb">H — / L —</span>
+          <span class="label">VWAP</span><span id="xag-vwap">—</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">projection</span>
+          <span id="xag-proj-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xag-proj-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">5m</span>
+          <span id="xag-exp5-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xag-exp5-dn">down to —</span>
+        </div>
+        <div class="kv" style="margin-top:6px%;">
+          <span class="label">15m</span>
+          <span id="xag-exp15-up">up to —</span>
+          <span class="label">/</span>
+          <span id="xag-exp15-dn">down to —</span>
+        </div>
+
+        <div class="kv" style="margin-top:6px;">
+          <span class="label">position</span><span id="xag-pos">FLAT</span>
+          <span class="label">entry</span><span id="xag-entry">—</span>
+          <span class="label">stop</span><span id="xag-stop">—</span>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="manualOpen('XAGUSD')">I bought</button>
+          <button class="btn outline" onclick="manualFlat('XAGUSD')">I exited</button>
+        </div>
+
+        <div class="chart" id="xag-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TradingView charts -->
+  <script src="https://s3.tradingview.com/tv.js"></script>
+  <script>
+    function tv(id, symbol, interval){
+      return new TradingView.widget({
+        autosize: true, symbol, interval, timezone: "Etc/UTC",
+        theme: "dark", style: "1", hide_top_toolbar: true, hide_legend: false,
+        save_image: false, container_id: id
+      });
+    }
+    tv("btc-chart","COINBASE:BTCUSD","1");
+    tv("xau-chart","OANDA:XAUUSD","5");
+    tv("xag-chart","OANDA:XAGUSD","5");
+  </script>
+
+  <!-- UI + Alerts (beeps for ANY change; desktop popups for BUY/SELL) -->
+  <script>
+    function setText(id, v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+    function fmtPrice(n){ if(n==null) return '—'; const x=Number(n); return isFinite(x)?'$'+x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—'; }
+    function fmtPct(n){ return (n==null)?'—':(Number(n).toFixed(2)+'%'); }
+    function setAdvice(id, txt){
+      const el=document.getElementById(id); if(!el) return;
+      el.classList.remove('buy','hold','sell');
+      if (txt==='BUY') el.classList.add('buy'); else if (txt==='SELL') el.classList.add('sell'); else el.classList.add('hold');
+      el.textContent = txt || 'WAIT';
+    }
+    function renderGuard(prefix,s){
+      const b=document.getElementById(prefix+'-guard'), d=document.getElementById(prefix+'-guard-detail'); if(!b||!d) return;
+      const pend=s.pending_side, eta=s.pending_eta_sec||0, le=s.lock_elapsed_sec||0, req=s.lock_required_sec||0;
+      if(pend){ b.textContent=`Pending ${pend} in ${eta}s`; d.textContent=`Flip guard active — will change if it stays ${pend} for ${eta}s`; }
+      else { const remain=Math.max(0, req-le); if(remain>0){ b.textContent=`Locked ${remain}s`; d.textContent=`Guard holds recent flip for ${remain}s`; } else { b.textContent='Stable'; d.textContent='No pending flip'; } }
+    }
+    function renderLast(prefix,s){ const el=document.getElementById(prefix+'-last'); if(!el) return; el.textContent = s.last_action ? `${s.last_action} @ ${fmtPrice(s.last_action_price)} (last 10s)` : '—'; }
+    function renderScalp(prefix,s){
+      const sc=s.scalp||{}; setText(prefix+'-scalp-adv', sc.advice||'—');
+      setText(prefix+'-scalp-reason', (sc.session?sc.session+' • ':'')+(sc.reason||'—'));
+      setText(prefix+'-orb', `H ${sc.orb_high!=null?sc.orb_high.toFixed(2):'—'} / L ${sc.orb_low!=null?sc.orb_low.toFixed(2):'—'}`);
+      setText(prefix+'-vwap', sc.vwap!=null?('$'+Number(sc.vwap).toFixed(2)):'—');
+    }
+    function apply(prefix,s){
+      setText(prefix+'-side', s.side); setText(prefix+'-conf', Math.round(s.confidence_pct)+'%'); setText(prefix+'-price', fmtPrice(s.spot_price));
+      setText(prefix+'-upd', s.updated_at); setAdvice(prefix+'-advice', s.advice); renderGuard(prefix,s); renderLast(prefix,s); renderScalp(prefix,s);
+      setText(prefix+'-pos', s.position); setText(prefix+'-entry', s.entry_price?fmtPrice(s.entry_price):'—'); setText(prefix+'-stop', s.trailing_stop?fmtPrice(s.trailing_stop):'—');
+      setText(prefix+'-proj-up', 'up to ' + (s.proj_up_price?`${fmtPrice(s.proj_up_price)} (+${fmtPct(s.proj_up_pct)})`:'—'));
+      setText(prefix+'-proj-dn', 'down to ' + (s.proj_dn_price?`${fmtPrice(s.proj_dn_price)} (−${fmtPct(s.proj_dn_pct)})`:'—'));
+      setText(prefix+'-exp5-up', 'up to ' + (s.exp5_up_price?`${fmtPrice(s.exp5_up_price)} (+${fmtPct(s.exp5_up_pct)})`:'—'));
+      setText(prefix+'-exp5-dn', 'down to ' + (s.exp5_dn_price?`${fmtPrice(s.exp5_dn_price)} (−${fmtPct(s.exp5_dn_pct)})`:'—'));
+      setText(prefix+'-exp15-up','up to ' + (s.exp15_up_price?`${fmtPrice(s.exp15_up_price)} (+${fmtPct(s.exp15_up_pct)})`:'—'));
+      setText(prefix+'-exp15-dn','down to ' + (s.exp15_dn_price?`${fmtPrice(s.exp15_dn_price)} (−${fmtPct(s.exp15_dn_pct)})`:'—'));
+    }
+
+    // --- Alerts & sounds ---
+    let alertsOn=false; const lastAdv={}, lastScalp={}; let _audioCtx;
+    function ensureAudioCtx(){ if(_audioCtx) return _audioCtx; const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; _audioCtx=new C(); return _audioCtx; }
+    function tone(freq,start,dur,vol=0.25){ const ctx=ensureAudioCtx(); if(!ctx) return; const t0=ctx.currentTime+start; const o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine'; o.frequency.value=freq; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol,t0+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur-0.02); o.start(t0); o.stop(t0+dur); }
+    function beepAdvice(k){ if(!alertsOn) return; if(k==='BUY'){tone(980,0,0.25);tone(1240,0.28,0.22);} else if(k==='SELL'){tone(520,0,0.25);tone(390,0.28,0.22);} else if(k==='HOLD'){tone(720,0,0.18);} else {tone(600,0,0.12);tone(600,0.18,0.12);} }
+    function toggleAlerts(){ const b=document.getElementById('alert-toggle'); if(!alertsOn){ ensureAudioCtx(); if('Notification'in window){ Notification.requestPermission().then(p=>{ alertsOn=(p==='granted'); b.textContent=alertsOn?'Alerts: ON 🔔':'Enable Alerts 🔔'; b.classList.toggle('alert-on',alertsOn); }); } else { alertsOn=true; b.textContent='Alerts: ON 🔔'; b.classList.add('alert-on'); } }
+      else { alertsOn=false; b.textContent='Enable Alerts 🔔'; b.classList.remove('alert-on'); } }
+    function pushNote(t,b){ if(!alertsOn) return; if('Notification'in window && Notification.permission==='granted'){ try{ new Notification(t,{body:b}); }catch(e){} } }
+    function maybeNotify(asset,channel,advice,price){ if(!alertsOn) return; if(advice!=='BUY'&&advice!=='SELL') return; pushNote(`${asset} ${channel.toUpperCase()}: ${advice}`, `Price ${fmtPrice(price)} • ${new Date().toLocaleTimeString()}`); }
+
+    function monitor(asset,s){
+      const adv=s.advice; if(lastAdv[asset]===undefined){ lastAdv[asset]=adv; } else if(adv!==lastAdv[asset]){ beepAdvice(adv); maybeNotify(asset,'advisor',adv,s.spot_price); lastAdv[asset]=adv; }
+      const sav=(s.scalp&&s.scalp.advice)?s.scalp.advice:undefined; if(sav!==undefined){ if(lastScalp[asset]===undefined){ lastScalp[asset]=sav; } else if(sav!==lastScalp[asset]){ beepAdvice(sav); maybeNotify(asset,'scalp',sav,s.spot_price); lastScalp[asset]=sav; } }
+    }
+
+    async function refresh(){
+      try{
+        const r = await fetch('/signals/all',{cache:'no-store'}); const all = await r.json();
+        const regime = all.BTCUSD?.regime || {risk:'neutral',shock:false};
+        setText('regime', `Regime: ${regime.risk}${regime.shock?' • shock pause':''}`);
+        if(all.BTCUSD){ apply('btc',all.BTCUSD); monitor('BTCUSD',all.BTCUSD); }
+        if(all.XAUUSD){ apply('xau',all.XAUUSD); monitor('XAUUSD',all.XAUUSD); }
+        if(all.XAGUSD){ apply('xag',all.XAGUSD); monitor('XAGUSD',all.XAGUSD); }
+      }catch(e){ console.error(e); }
+    }
+
+    async function manualOpen(asset){
+      try{ const custom = prompt(`${asset}: Entry price (blank = spot)`); let url=`/position/open?asset=${encodeURIComponent(asset)}`; if(custom && !isNaN(parseFloat(custom))) url += `&entry=${encodeURIComponent(custom)}`;
+        await fetch(url,{method:'POST'}); await refresh(); }catch(e){ console.error(e); }
+    }
+    async function manualFlat(asset){ try{ await fetch(`/position/flat?asset=${encodeURIComponent(asset)}`,{method:'POST'}); await refresh(); }catch(e){ console.error(e); } }
+
+    async function plan(){
+      const asset=document.getElementById('pl-asset').value, bal=parseFloat(document.getElementById('pl-bal').value||'0'),
+            risk=parseFloat(document.getElementById('pl-riskpct').value||'0'), goal=parseFloat(document.getElementById('pl-goalusd').value||'NaN'),
+            tppct=parseFloat(document.getElementById('pl-tppct').value||'NaN'), lev=parseFloat(document.getElementById('pl-lev').value||'NaN');
+      let url=`/planner?asset=${encodeURIComponent(asset)}&equity=${encodeURIComponent(bal)}&risk_pct=${encodeURIComponent(risk)}`;
+      if(!isNaN(goal)) url+=`&goal_usd=${encodeURIComponent(goal)}`; if(!isNaN(tppct)) url+=`&tp_move_pct=${encodeURIComponent(tppct)}`; if(!isNaN(lev)) url+=`&leverage_cap=${encodeURIComponent(lev)}`;
+      const out=document.getElementById('pl-out'); out.textContent='Calculating...';
+      try{ const r=await fetch(url,{method:'POST'}); const j=await r.json(); if(!j.ok){ out.innerHTML=`<span class="bad">Error:</span> ${j.error||'Unknown'}`; return; }
+        const f2=n=> (n==null||isNaN(n))?'—':Number(n).toFixed(2); const ok=j.meets_profit_goal;
+        const warn = ok?'':`<br><span class="warn">Goal not reachable under risk/leverage with current TP.</span><br>Need TP ≈ <b>${fmtPrice(j.required_tp_price_for_goal)}</b> (+${f2(j.required_tp_move_pct_for_goal)}%).`;
+        out.innerHTML=`<b>${j.asset}</b> (${j.side})<br>
+entry ${fmtPrice(j.entry)} • stop ${fmtPrice(j.stop)} • take profit ${fmtPrice(j.tp)} (+${f2(j.tp_move_pct)}%)<br>
+units: <b>${f2(j.qty_units)}</b> • notional: <b>${fmtPrice(j.notional_usd)}</b> • est. leverage: <b>${f2(j.est_leverage_x)}x</b><br>
+risk budget: ${fmtPrice(j.risk_budget_usd)} • loss@SL: <span class="bad">−${fmtPrice(j.loss_at_stop_usd)}</span> • gain@TP: <span class="good">+${fmtPrice(j.gain_at_tp_usd)}</span> • R:R ${f2(j.risk_reward)}<br>
+<small class="muted">${j.notes}${j.used_tp_move_pct_input?' • TP% from your input.':' • TP% based on projection/5m expectation.'}</small>${warn}`; }
+      catch(e){ out.innerHTML=`<span class="bad">Error:</span> ${String(e)}`; }
+    }
+
+    refresh(); setInterval(refresh, 1000);
+  </script>
+</body>
+</html>
